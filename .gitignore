@@ -1,0 +1,13 @@
+# Datos descargados
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+
+# Pruebas sueltas locales
+test.py

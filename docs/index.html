@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aemet-opendata-easy · Datos diarios y horarios de AEMET en CSV</title>
+<meta name="description" content="Paquete de Python para descargar la climatología diaria y el histórico horario de las estaciones de AEMET OpenData a un CSV por estación.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #F1F4F8;
+    --grid: #CBD4EC;
+    --grid-strong: #8E9DD0;
+    --ink: #5B2C8F;
+    --text: #1B2140;
+    --muted: #535C7E;
+    --code: #E4E9F3;
+    --measure: 68ch;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--text);
+    font-family: "Archivo", system-ui, sans-serif;
+    font-variation-settings: "wdth" 100;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+  a { color: var(--ink); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 2px; }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 clamp(1.25rem, 4vw, 3rem); }
+  .col { max-width: var(--measure); }
+
+  /* Header */
+  header.site { padding: 1.5rem 0 0; display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+  .name { font-weight: 700; font-variation-settings: "wdth" 112; letter-spacing: 0.01em; }
+  header.site nav a { margin-left: 1.25rem; color: var(--text); }
+
+  /* Hero */
+  .hero { padding: clamp(2.5rem, 7vw, 5rem) 0 1rem; }
+  h1 {
+    font-variation-settings: "wdth" 66;
+    font-weight: 780;
+    font-size: clamp(2.5rem, 6.2vw, 4.75rem);
+    line-height: 0.98;
+    letter-spacing: -0.01em;
+    margin: 0 0 1.25rem;
+    max-width: 16ch;
+  }
+  .lede { font-size: 1.25rem; line-height: 1.5; color: var(--muted); max-width: 54ch; margin: 0; }
+
+  figure.chart { margin: clamp(2rem, 5vw, 3.5rem) 0 0; }
+  .paper {
+    background: #F7F8FC;
+    border: 1px solid var(--grid-strong);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .paper svg { display: block; width: 100%; height: auto; }
+  .paper .minor { stroke: var(--grid); stroke-width: 1; fill: none; }
+  .paper .major { stroke: var(--grid-strong); stroke-width: 1.25; fill: none; }
+  .paper .lbl { fill: var(--grid-strong); font: 600 15px "Archivo", sans-serif; font-variation-settings: "wdth" 80; }
+  .paper .trace { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+  .paper .peak { fill: var(--ink); }
+  .paper .peaklbl { fill: var(--ink); font: 700 18px "Archivo", sans-serif; font-variation-settings: "wdth" 80; }
+  @media (prefers-reduced-motion: no-preference) {
+    .paper .trace { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: pen 3.2s cubic-bezier(.45,.05,.35,1) .3s forwards; }
+    .paper .peak, .paper .peaklbl { opacity: 0; animation: show .4s ease 2.6s forwards; }
+  }
+  @keyframes pen { to { stroke-dashoffset: 0; } }
+  @keyframes show { to { opacity: 1; } }
+  figcaption { color: var(--muted); font-size: 0.9375rem; margin-top: 0.75rem; max-width: 80ch; }
+
+  /* Sections */
+  main section { padding: clamp(2.75rem, 6vw, 4.5rem) 0 0; }
+  h2 {
+    font-variation-settings: "wdth" 72;
+    font-weight: 750;
+    font-size: clamp(1.75rem, 3.4vw, 2.4rem);
+    line-height: 1.1;
+    margin: 0 0 1rem;
+  }
+  h3 { font-size: 1.15rem; font-weight: 700; margin: 2rem 0 0.4rem; }
+  p { margin: 0 0 1rem; }
+
+  code, pre { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.875em; }
+  :not(pre) > code { background: var(--code); padding: 0.1em 0.35em; border-radius: 3px; }
+  pre {
+    background: var(--text);
+    color: #E9ECF7;
+    padding: 1rem 1.25rem;
+    border-radius: 4px;
+    overflow-x: auto;
+    line-height: 1.55;
+    margin: 0.5rem 0 1.25rem;
+    max-width: 80ch;
+  }
+  pre .c { color: #A6AFD6; }
+
+  ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 1.5rem 0 0; }
+  ol.steps > li { counter-increment: step; position: relative; padding-left: 3rem; margin-bottom: 1.75rem; }
+  ol.steps > li::before {
+    content: counter(step);
+    position: absolute; left: 0; top: -0.1rem;
+    font-variation-settings: "wdth" 66; font-weight: 780; font-size: 1.9rem; line-height: 1;
+    color: var(--ink);
+  }
+  ol.steps h3 { margin-top: 0; }
+
+  .cmds { display: grid; gap: 0; margin-top: 1.5rem; border-top: 1px solid var(--grid-strong); }
+  .cmd { display: grid; grid-template-columns: minmax(9rem, 13rem) 1fr; gap: 0.5rem 2rem; padding: 1.5rem 0; border-bottom: 1px solid var(--grid); }
+  .cmd > h3 { margin: 0; font-family: "JetBrains Mono", monospace; font-size: 1.05rem; font-weight: 600; color: var(--ink); }
+  .cmd > div { min-width: 0; max-width: 72ch; }
+  .cmd p:last-child, .cmd pre:last-child { margin-bottom: 0; }
+
+  table { border-collapse: collapse; width: 100%; max-width: 80ch; margin: 0.75rem 0 1.5rem; font-size: 0.95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 0.5rem 1rem 0.5rem 0; border-bottom: 1px solid var(--grid); }
+  th { font-weight: 700; border-bottom: 1.5px solid var(--grid-strong); }
+  td:first-child { white-space: nowrap; }
+  .tablewrap { overflow-x: auto; }
+
+  ul.notes { padding-left: 1.2rem; margin: 0; }
+  ul.notes li { margin-bottom: 0.6rem; }
+
+  footer { margin-top: clamp(3rem, 8vw, 6rem); padding: 1.5rem 0 2.5rem; border-top: 1px solid var(--grid-strong); color: var(--muted); font-size: 0.9375rem; }
+
+  @media (max-width: 680px) {
+    .cmd { grid-template-columns: 1fr; }
+    header.site nav a { margin: 0 1rem 0 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="site">
+    <span class="name">aemet-opendata-easy</span>
+    <nav aria-label="Secciones">
+      <a href="#empezar">Empezar</a>
+      <a href="#comandos">Comandos</a>
+      <a href="#ficheros">Ficheros</a>
+      <a href="https://github.com/ccalvosa/aemet-opendata-easy">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <h1>Las series de las estaciones de AEMET, en un CSV por estación</h1>
+    <p class="lede">Un paquete de Python sin dependencias que descarga de AEMET OpenData la climatología diaria y el histórico horario completo de todas las estaciones, y se puede reanudar si se corta.</p>
+
+    <figure class="chart">
+      <div class="paper">
+        <svg viewBox="0 0 1680 440" role="img" aria-label="Temperatura horaria en Zaragoza Aeropuerto del 4 al 10 de julio de 2015, con un máximo de 44,2 grados el día 7 a las 14 horas">
+<line class="major" x1="56" x2="1662" y1="392.0" y2="392.0"/>
+<text class="lbl" x="46" y="397.0" text-anchor="end">15°</text>
+<line class="minor" x1="56" x2="1662" y1="380.1" y2="380.1"/>
+<line class="minor" x1="56" x2="1662" y1="368.3" y2="368.3"/>
+<line class="minor" x1="56" x2="1662" y1="356.4" y2="356.4"/>
+<line class="minor" x1="56" x2="1662" y1="344.5" y2="344.5"/>
+<line class="major" x1="56" x2="1662" y1="332.6" y2="332.6"/>
+<text class="lbl" x="46" y="337.6" text-anchor="end">20°</text>
+<line class="minor" x1="56" x2="1662" y1="320.8" y2="320.8"/>
+<line class="minor" x1="56" x2="1662" y1="308.9" y2="308.9"/>
+<line class="minor" x1="56" x2="1662" y1="297.0" y2="297.0"/>
+<line class="minor" x1="56" x2="1662" y1="285.2" y2="285.2"/>
+<line class="major" x1="56" x2="1662" y1="273.3" y2="273.3"/>
+<text class="lbl" x="46" y="278.3" text-anchor="end">25°</text>
+<line class="minor" x1="56" x2="1662" y1="261.4" y2="261.4"/>
+<line class="minor" x1="56" x2="1662" y1="249.5" y2="249.5"/>
+<line class="minor" x1="56" x2="1662" y1="237.7" y2="237.7"/>
+<line class="minor" x1="56" x2="1662" y1="225.8" y2="225.8"/>
+<line class="major" x1="56" x2="1662" y1="213.9" y2="213.9"/>
+<text class="lbl" x="46" y="218.9" text-anchor="end">30°</text>
+<line class="minor" x1="56" x2="1662" y1="202.1" y2="202.1"/>
+<line class="minor" x1="56" x2="1662" y1="190.2" y2="190.2"/>
+<line class="minor" x1="56" x2="1662" y1="178.3" y2="178.3"/>
+<line class="minor" x1="56" x2="1662" y1="166.5" y2="166.5"/>
+<line class="major" x1="56" x2="1662" y1="154.6" y2="154.6"/>
+<text class="lbl" x="46" y="159.6" text-anchor="end">35°</text>
+<line class="minor" x1="56" x2="1662" y1="142.7" y2="142.7"/>
+<line class="minor" x1="56" x2="1662" y1="130.8" y2="130.8"/>
+<line class="minor" x1="56" x2="1662" y1="119.0" y2="119.0"/>
+<line class="minor" x1="56" x2="1662" y1="107.1" y2="107.1"/>
+<line class="major" x1="56" x2="1662" y1="95.2" y2="95.2"/>
+<text class="lbl" x="46" y="100.2" text-anchor="end">40°</text>
+<line class="minor" x1="56" x2="1662" y1="83.4" y2="83.4"/>
+<line class="minor" x1="56" x2="1662" y1="71.5" y2="71.5"/>
+<line class="minor" x1="56" x2="1662" y1="59.6" y2="59.6"/>
+<line class="minor" x1="56" x2="1662" y1="47.7" y2="47.7"/>
+<line class="major" x1="56" x2="1662" y1="35.9" y2="35.9"/>
+<text class="lbl" x="46" y="40.9" text-anchor="end">45°</text>
+<line class="minor" x1="56" x2="1662" y1="24.0" y2="24.0"/>
+<polyline class="major" points="82.0,24.0 74.1,54.7 67.6,85.3 62.5,116.0 58.9,146.7 56.7,177.3 56.0,208.0 56.7,238.7 58.9,269.3 62.5,300.0 67.6,330.7 74.1,361.3 82.0,392.0"/>
+<polyline class="minor" points="100.8,24.0 92.9,54.7 86.4,85.3 81.3,116.0 77.7,146.7 75.5,177.3 74.8,208.0 75.5,238.7 77.7,269.3 81.3,300.0 86.4,330.7 92.9,361.3 100.8,392.0"/>
+<polyline class="minor" points="119.6,24.0 111.7,54.7 105.2,85.3 100.1,116.0 96.5,146.7 94.3,177.3 93.6,208.0 94.3,238.7 96.5,269.3 100.1,300.0 105.2,330.7 111.7,361.3 119.6,392.0"/>
+<polyline class="minor" points="138.4,24.0 130.5,54.7 124.0,85.3 118.9,116.0 115.3,146.7 113.2,177.3 112.4,208.0 113.2,238.7 115.3,269.3 118.9,300.0 124.0,330.7 130.5,361.3 138.4,392.0"/>
+<polyline class="minor" points="157.2,24.0 149.3,54.7 142.8,85.3 137.7,116.0 134.1,146.7 132.0,177.3 131.2,208.0 132.0,238.7 134.1,269.3 137.7,300.0 142.8,330.7 149.3,361.3 157.2,392.0"/>
+<polyline class="minor" points="176.0,24.0 168.1,54.7 161.6,85.3 156.5,116.0 152.9,146.7 150.8,177.3 150.0,208.0 150.8,238.7 152.9,269.3 156.5,300.0 161.6,330.7 168.1,361.3 176.0,392.0"/>
+<polyline class="minor" points="194.9,24.0 186.9,54.7 180.4,85.3 175.4,116.0 171.7,146.7 169.6,177.3 168.9,208.0 169.6,238.7 171.7,269.3 175.4,300.0 180.4,330.7 186.9,361.3 194.9,392.0"/>
+<polyline class="minor" points="213.7,24.0 205.7,54.7 199.2,85.3 194.2,116.0 190.6,146.7 188.4,177.3 187.7,208.0 188.4,238.7 190.6,269.3 194.2,300.0 199.2,330.7 205.7,361.3 213.7,392.0"/>
+<polyline class="minor" points="232.5,24.0 224.5,54.7 218.0,85.3 213.0,116.0 209.4,146.7 207.2,177.3 206.5,208.0 207.2,238.7 209.4,269.3 213.0,300.0 218.0,330.7 224.5,361.3 232.5,392.0"/>
+<polyline class="minor" points="251.3,24.0 243.3,54.7 236.8,85.3 231.8,116.0 228.2,146.7 226.0,177.3 225.3,208.0 226.0,238.7 228.2,269.3 231.8,300.0 236.8,330.7 243.3,361.3 251.3,392.0"/>
+<polyline class="minor" points="270.1,24.0 262.2,54.7 255.7,85.3 250.6,116.0 247.0,146.7 244.8,177.3 244.1,208.0 244.8,238.7 247.0,269.3 250.6,300.0 255.7,330.7 262.2,361.3 270.1,392.0"/>
+<polyline class="minor" points="288.9,24.0 281.0,54.7 274.5,85.3 269.4,116.0 265.8,146.7 263.6,177.3 262.9,208.0 263.6,238.7 265.8,269.3 269.4,300.0 274.5,330.7 281.0,361.3 288.9,392.0"/>
+<polyline class="major" points="307.7,24.0 299.8,54.7 293.3,85.3 288.2,116.0 284.6,146.7 282.4,177.3 281.7,208.0 282.4,238.7 284.6,269.3 288.2,300.0 293.3,330.7 299.8,361.3 307.7,392.0"/>
+<polyline class="minor" points="326.5,24.0 318.6,54.7 312.1,85.3 307.0,116.0 303.4,146.7 301.2,177.3 300.5,208.0 301.2,238.7 303.4,269.3 307.0,300.0 312.1,330.7 318.6,361.3 326.5,392.0"/>
+<polyline class="minor" points="345.3,24.0 337.4,54.7 330.9,85.3 325.8,116.0 322.2,146.7 320.1,177.3 319.3,208.0 320.1,238.7 322.2,269.3 325.8,300.0 330.9,330.7 337.4,361.3 345.3,392.0"/>
+<polyline class="minor" points="364.1,24.0 356.2,54.7 349.7,85.3 344.6,116.0 341.0,146.7 338.9,177.3 338.1,208.0 338.9,238.7 341.0,269.3 344.6,300.0 349.7,330.7 356.2,361.3 364.1,392.0"/>
+<polyline class="minor" points="383.0,24.0 375.0,54.7 368.5,85.3 363.5,116.0 359.8,146.7 357.7,177.3 357.0,208.0 357.7,238.7 359.8,269.3 363.5,300.0 368.5,330.7 375.0,361.3 383.0,392.0"/>
+<polyline class="minor" points="401.8,24.0 393.8,54.7 387.3,85.3 382.3,116.0 378.7,146.7 376.5,177.3 375.8,208.0 376.5,238.7 378.7,269.3 382.3,300.0 387.3,330.7 393.8,361.3 401.8,392.0"/>
+<polyline class="minor" points="420.6,24.0 412.6,54.7 406.1,85.3 401.1,116.0 397.5,146.7 395.3,177.3 394.6,208.0 395.3,238.7 397.5,269.3 401.1,300.0 406.1,330.7 412.6,361.3 420.6,392.0"/>
+<polyline class="minor" points="439.4,24.0 431.4,54.7 424.9,85.3 419.9,116.0 416.3,146.7 414.1,177.3 413.4,208.0 414.1,238.7 416.3,269.3 419.9,300.0 424.9,330.7 431.4,361.3 439.4,392.0"/>
+<polyline class="minor" points="458.2,24.0 450.2,54.7 443.7,85.3 438.7,116.0 435.1,146.7 432.9,177.3 432.2,208.0 432.9,238.7 435.1,269.3 438.7,300.0 443.7,330.7 450.2,361.3 458.2,392.0"/>
+<polyline class="minor" points="477.0,24.0 469.1,54.7 462.6,85.3 457.5,116.0 453.9,146.7 451.7,177.3 451.0,208.0 451.7,238.7 453.9,269.3 457.5,300.0 462.6,330.7 469.1,361.3 477.0,392.0"/>
+<polyline class="minor" points="495.8,24.0 487.9,54.7 481.4,85.3 476.3,116.0 472.7,146.7 470.5,177.3 469.8,208.0 470.5,238.7 472.7,269.3 476.3,300.0 481.4,330.7 487.9,361.3 495.8,392.0"/>
+<polyline class="minor" points="514.6,24.0 506.7,54.7 500.2,85.3 495.1,116.0 491.5,146.7 489.3,177.3 488.6,208.0 489.3,238.7 491.5,269.3 495.1,300.0 500.2,330.7 506.7,361.3 514.6,392.0"/>
+<polyline class="major" points="533.4,24.0 525.5,54.7 519.0,85.3 513.9,116.0 510.3,146.7 508.2,177.3 507.4,208.0 508.2,238.7 510.3,269.3 513.9,300.0 519.0,330.7 525.5,361.3 533.4,392.0"/>
+<polyline class="minor" points="552.2,24.0 544.3,54.7 537.8,85.3 532.7,116.0 529.1,146.7 527.0,177.3 526.2,208.0 527.0,238.7 529.1,269.3 532.7,300.0 537.8,330.7 544.3,361.3 552.2,392.0"/>
+<polyline class="minor" points="571.0,24.0 563.1,54.7 556.6,85.3 551.5,116.0 547.9,146.7 545.8,177.3 545.0,208.0 545.8,238.7 547.9,269.3 551.5,300.0 556.6,330.7 563.1,361.3 571.0,392.0"/>
+<polyline class="minor" points="589.9,24.0 581.9,54.7 575.4,85.3 570.4,116.0 566.7,146.7 564.6,177.3 563.9,208.0 564.6,238.7 566.7,269.3 570.4,300.0 575.4,330.7 581.9,361.3 589.9,392.0"/>
+<polyline class="minor" points="608.7,24.0 600.7,54.7 594.2,85.3 589.2,116.0 585.6,146.7 583.4,177.3 582.7,208.0 583.4,238.7 585.6,269.3 589.2,300.0 594.2,330.7 600.7,361.3 608.7,392.0"/>
+<polyline class="minor" points="627.5,24.0 619.5,54.7 613.0,85.3 608.0,116.0 604.4,146.7 602.2,177.3 601.5,208.0 602.2,238.7 604.4,269.3 608.0,300.0 613.0,330.7 619.5,361.3 627.5,392.0"/>
+<polyline class="minor" points="646.3,24.0 638.3,54.7 631.8,85.3 626.8,116.0 623.2,146.7 621.0,177.3 620.3,208.0 621.0,238.7 623.2,269.3 626.8,300.0 631.8,330.7 638.3,361.3 646.3,392.0"/>
+<polyline class="minor" points="665.1,24.0 657.2,54.7 650.7,85.3 645.6,116.0 642.0,146.7 639.8,177.3 639.1,208.0 639.8,238.7 642.0,269.3 645.6,300.0 650.7,330.7 657.2,361.3 665.1,392.0"/>
+<polyline class="minor" points="683.9,24.0 676.0,54.7 669.5,85.3 664.4,116.0 660.8,146.7 658.6,177.3 657.9,208.0 658.6,238.7 660.8,269.3 664.4,300.0 669.5,330.7 676.0,361.3 683.9,392.0"/>
+<polyline class="minor" points="702.7,24.0 694.8,54.7 688.3,85.3 683.2,116.0 679.6,146.7 677.4,177.3 676.7,208.0 677.4,238.7 679.6,269.3 683.2,300.0 688.3,330.7 694.8,361.3 702.7,392.0"/>
+<polyline class="minor" points="721.5,24.0 713.6,54.7 707.1,85.3 702.0,116.0 698.4,146.7 696.2,177.3 695.5,208.0 696.2,238.7 698.4,269.3 702.0,300.0 707.1,330.7 713.6,361.3 721.5,392.0"/>
+<polyline class="minor" points="740.3,24.0 732.4,54.7 725.9,85.3 720.8,116.0 717.2,146.7 715.1,177.3 714.3,208.0 715.1,238.7 717.2,269.3 720.8,300.0 725.9,330.7 732.4,361.3 740.3,392.0"/>
+<polyline class="major" points="759.1,24.0 751.2,54.7 744.7,85.3 739.6,116.0 736.0,146.7 733.9,177.3 733.1,208.0 733.9,238.7 736.0,269.3 739.6,300.0 744.7,330.7 751.2,361.3 759.1,392.0"/>
+<polyline class="minor" points="778.0,24.0 770.0,54.7 763.5,85.3 758.5,116.0 754.8,146.7 752.7,177.3 752.0,208.0 752.7,238.7 754.8,269.3 758.5,300.0 763.5,330.7 770.0,361.3 778.0,392.0"/>
+<polyline class="minor" points="796.8,24.0 788.8,54.7 782.3,85.3 777.3,116.0 773.7,146.7 771.5,177.3 770.8,208.0 771.5,238.7 773.7,269.3 777.3,300.0 782.3,330.7 788.8,361.3 796.8,392.0"/>
+<polyline class="minor" points="815.6,24.0 807.6,54.7 801.1,85.3 796.1,116.0 792.5,146.7 790.3,177.3 789.6,208.0 790.3,238.7 792.5,269.3 796.1,300.0 801.1,330.7 807.6,361.3 815.6,392.0"/>
+<polyline class="minor" points="834.4,24.0 826.4,54.7 819.9,85.3 814.9,116.0 811.3,146.7 809.1,177.3 808.4,208.0 809.1,238.7 811.3,269.3 814.9,300.0 819.9,330.7 826.4,361.3 834.4,392.0"/>
+<polyline class="minor" points="853.2,24.0 845.2,54.7 838.7,85.3 833.7,116.0 830.1,146.7 827.9,177.3 827.2,208.0 827.9,238.7 830.1,269.3 833.7,300.0 838.7,330.7 845.2,361.3 853.2,392.0"/>
+<polyline class="minor" points="872.0,24.0 864.1,54.7 857.6,85.3 852.5,116.0 848.9,146.7 846.7,177.3 846.0,208.0 846.7,238.7 848.9,269.3 852.5,300.0 857.6,330.7 864.1,361.3 872.0,392.0"/>
+<polyline class="minor" points="890.8,24.0 882.9,54.7 876.4,85.3 871.3,116.0 867.7,146.7 865.5,177.3 864.8,208.0 865.5,238.7 867.7,269.3 871.3,300.0 876.4,330.7 882.9,361.3 890.8,392.0"/>
+<polyline class="minor" points="909.6,24.0 901.7,54.7 895.2,85.3 890.1,116.0 886.5,146.7 884.3,177.3 883.6,208.0 884.3,238.7 886.5,269.3 890.1,300.0 895.2,330.7 901.7,361.3 909.6,392.0"/>
+<polyline class="minor" points="928.4,24.0 920.5,54.7 914.0,85.3 908.9,116.0 905.3,146.7 903.2,177.3 902.4,208.0 903.2,238.7 905.3,269.3 908.9,300.0 914.0,330.7 920.5,361.3 928.4,392.0"/>
+<polyline class="minor" points="947.2,24.0 939.3,54.7 932.8,85.3 927.7,116.0 924.1,146.7 922.0,177.3 921.2,208.0 922.0,238.7 924.1,269.3 927.7,300.0 932.8,330.7 939.3,361.3 947.2,392.0"/>
+<polyline class="minor" points="966.0,24.0 958.1,54.7 951.6,85.3 946.5,116.0 942.9,146.7 940.8,177.3 940.0,208.0 940.8,238.7 942.9,269.3 946.5,300.0 951.6,330.7 958.1,361.3 966.0,392.0"/>
+<polyline class="major" points="984.9,24.0 976.9,54.7 970.4,85.3 965.4,116.0 961.7,146.7 959.6,177.3 958.9,208.0 959.6,238.7 961.7,269.3 965.4,300.0 970.4,330.7 976.9,361.3 984.9,392.0"/>
+<polyline class="minor" points="1003.7,24.0 995.7,54.7 989.2,85.3 984.2,116.0 980.6,146.7 978.4,177.3 977.7,208.0 978.4,238.7 980.6,269.3 984.2,300.0 989.2,330.7 995.7,361.3 1003.7,392.0"/>
+<polyline class="minor" points="1022.5,24.0 1014.5,54.7 1008.0,85.3 1003.0,116.0 999.4,146.7 997.2,177.3 996.5,208.0 997.2,238.7 999.4,269.3 1003.0,300.0 1008.0,330.7 1014.5,361.3 1022.5,392.0"/>
+<polyline class="minor" points="1041.3,24.0 1033.3,54.7 1026.8,85.3 1021.8,116.0 1018.2,146.7 1016.0,177.3 1015.3,208.0 1016.0,238.7 1018.2,269.3 1021.8,300.0 1026.8,330.7 1033.3,361.3 1041.3,392.0"/>
+<polyline class="minor" points="1060.1,24.0 1052.2,54.7 1045.7,85.3 1040.6,116.0 1037.0,146.7 1034.8,177.3 1034.1,208.0 1034.8,238.7 1037.0,269.3 1040.6,300.0 1045.7,330.7 1052.2,361.3 1060.1,392.0"/>
+<polyline class="minor" points="1078.9,24.0 1071.0,54.7 1064.5,85.3 1059.4,116.0 1055.8,146.7 1053.6,177.3 1052.9,208.0 1053.6,238.7 1055.8,269.3 1059.4,300.0 1064.5,330.7 1071.0,361.3 1078.9,392.0"/>
+<polyline class="minor" points="1097.7,24.0 1089.8,54.7 1083.3,85.3 1078.2,116.0 1074.6,146.7 1072.4,177.3 1071.7,208.0 1072.4,238.7 1074.6,269.3 1078.2,300.0 1083.3,330.7 1089.8,361.3 1097.7,392.0"/>
+<polyline class="minor" points="1116.5,24.0 1108.6,54.7 1102.1,85.3 1097.0,116.0 1093.4,146.7 1091.2,177.3 1090.5,208.0 1091.2,238.7 1093.4,269.3 1097.0,300.0 1102.1,330.7 1108.6,361.3 1116.5,392.0"/>
+<polyline class="minor" points="1135.3,24.0 1127.4,54.7 1120.9,85.3 1115.8,116.0 1112.2,146.7 1110.1,177.3 1109.3,208.0 1110.1,238.7 1112.2,269.3 1115.8,300.0 1120.9,330.7 1127.4,361.3 1135.3,392.0"/>
+<polyline class="minor" points="1154.1,24.0 1146.2,54.7 1139.7,85.3 1134.6,116.0 1131.0,146.7 1128.9,177.3 1128.1,208.0 1128.9,238.7 1131.0,269.3 1134.6,300.0 1139.7,330.7 1146.2,361.3 1154.1,392.0"/>
+<polyline class="minor" points="1173.0,24.0 1165.0,54.7 1158.5,85.3 1153.5,116.0 1149.8,146.7 1147.7,177.3 1147.0,208.0 1147.7,238.7 1149.8,269.3 1153.5,300.0 1158.5,330.7 1165.0,361.3 1173.0,392.0"/>
+<polyline class="minor" points="1191.8,24.0 1183.8,54.7 1177.3,85.3 1172.3,116.0 1168.7,146.7 1166.5,177.3 1165.8,208.0 1166.5,238.7 1168.7,269.3 1172.3,300.0 1177.3,330.7 1183.8,361.3 1191.8,392.0"/>
+<polyline class="major" points="1210.6,24.0 1202.6,54.7 1196.1,85.3 1191.1,116.0 1187.5,146.7 1185.3,177.3 1184.6,208.0 1185.3,238.7 1187.5,269.3 1191.1,300.0 1196.1,330.7 1202.6,361.3 1210.6,392.0"/>
+<polyline class="minor" points="1229.4,24.0 1221.4,54.7 1214.9,85.3 1209.9,116.0 1206.3,146.7 1204.1,177.3 1203.4,208.0 1204.1,238.7 1206.3,269.3 1209.9,300.0 1214.9,330.7 1221.4,361.3 1229.4,392.0"/>
+<polyline class="minor" points="1248.2,24.0 1240.2,54.7 1233.7,85.3 1228.7,116.0 1225.1,146.7 1222.9,177.3 1222.2,208.0 1222.9,238.7 1225.1,269.3 1228.7,300.0 1233.7,330.7 1240.2,361.3 1248.2,392.0"/>
+<polyline class="minor" points="1267.0,24.0 1259.1,54.7 1252.6,85.3 1247.5,116.0 1243.9,146.7 1241.7,177.3 1241.0,208.0 1241.7,238.7 1243.9,269.3 1247.5,300.0 1252.6,330.7 1259.1,361.3 1267.0,392.0"/>
+<polyline class="minor" points="1285.8,24.0 1277.9,54.7 1271.4,85.3 1266.3,116.0 1262.7,146.7 1260.5,177.3 1259.8,208.0 1260.5,238.7 1262.7,269.3 1266.3,300.0 1271.4,330.7 1277.9,361.3 1285.8,392.0"/>
+<polyline class="minor" points="1304.6,24.0 1296.7,54.7 1290.2,85.3 1285.1,116.0 1281.5,146.7 1279.3,177.3 1278.6,208.0 1279.3,238.7 1281.5,269.3 1285.1,300.0 1290.2,330.7 1296.7,361.3 1304.6,392.0"/>
+<polyline class="minor" points="1323.4,24.0 1315.5,54.7 1309.0,85.3 1303.9,116.0 1300.3,146.7 1298.2,177.3 1297.4,208.0 1298.2,238.7 1300.3,269.3 1303.9,300.0 1309.0,330.7 1315.5,361.3 1323.4,392.0"/>
+<polyline class="minor" points="1342.2,24.0 1334.3,54.7 1327.8,85.3 1322.7,116.0 1319.1,146.7 1317.0,177.3 1316.2,208.0 1317.0,238.7 1319.1,269.3 1322.7,300.0 1327.8,330.7 1334.3,361.3 1342.2,392.0"/>
+<polyline class="minor" points="1361.0,24.0 1353.1,54.7 1346.6,85.3 1341.5,116.0 1337.9,146.7 1335.8,177.3 1335.0,208.0 1335.8,238.7 1337.9,269.3 1341.5,300.0 1346.6,330.7 1353.1,361.3 1361.0,392.0"/>
+<polyline class="minor" points="1379.9,24.0 1371.9,54.7 1365.4,85.3 1360.4,116.0 1356.7,146.7 1354.6,177.3 1353.9,208.0 1354.6,238.7 1356.7,269.3 1360.4,300.0 1365.4,330.7 1371.9,361.3 1379.9,392.0"/>
+<polyline class="minor" points="1398.7,24.0 1390.7,54.7 1384.2,85.3 1379.2,116.0 1375.6,146.7 1373.4,177.3 1372.7,208.0 1373.4,238.7 1375.6,269.3 1379.2,300.0 1384.2,330.7 1390.7,361.3 1398.7,392.0"/>
+<polyline class="minor" points="1417.5,24.0 1409.5,54.7 1403.0,85.3 1398.0,116.0 1394.4,146.7 1392.2,177.3 1391.5,208.0 1392.2,238.7 1394.4,269.3 1398.0,300.0 1403.0,330.7 1409.5,361.3 1417.5,392.0"/>
+<polyline class="major" points="1436.3,24.0 1428.3,54.7 1421.8,85.3 1416.8,116.0 1413.2,146.7 1411.0,177.3 1410.3,208.0 1411.0,238.7 1413.2,269.3 1416.8,300.0 1421.8,330.7 1428.3,361.3 1436.3,392.0"/>
+<polyline class="minor" points="1455.1,24.0 1447.2,54.7 1440.7,85.3 1435.6,116.0 1432.0,146.7 1429.8,177.3 1429.1,208.0 1429.8,238.7 1432.0,269.3 1435.6,300.0 1440.7,330.7 1447.2,361.3 1455.1,392.0"/>
+<polyline class="minor" points="1473.9,24.0 1466.0,54.7 1459.5,85.3 1454.4,116.0 1450.8,146.7 1448.6,177.3 1447.9,208.0 1448.6,238.7 1450.8,269.3 1454.4,300.0 1459.5,330.7 1466.0,361.3 1473.9,392.0"/>
+<polyline class="minor" points="1492.7,24.0 1484.8,54.7 1478.3,85.3 1473.2,116.0 1469.6,146.7 1467.4,177.3 1466.7,208.0 1467.4,238.7 1469.6,269.3 1473.2,300.0 1478.3,330.7 1484.8,361.3 1492.7,392.0"/>
+<polyline class="minor" points="1511.5,24.0 1503.6,54.7 1497.1,85.3 1492.0,116.0 1488.4,146.7 1486.2,177.3 1485.5,208.0 1486.2,238.7 1488.4,269.3 1492.0,300.0 1497.1,330.7 1503.6,361.3 1511.5,392.0"/>
+<polyline class="minor" points="1530.3,24.0 1522.4,54.7 1515.9,85.3 1510.8,116.0 1507.2,146.7 1505.1,177.3 1504.3,208.0 1505.1,238.7 1507.2,269.3 1510.8,300.0 1515.9,330.7 1522.4,361.3 1530.3,392.0"/>
+<polyline class="minor" points="1549.1,24.0 1541.2,54.7 1534.7,85.3 1529.6,116.0 1526.0,146.7 1523.9,177.3 1523.1,208.0 1523.9,238.7 1526.0,269.3 1529.6,300.0 1534.7,330.7 1541.2,361.3 1549.1,392.0"/>
+<polyline class="minor" points="1568.0,24.0 1560.0,54.7 1553.5,85.3 1548.5,116.0 1544.8,146.7 1542.7,177.3 1542.0,208.0 1542.7,238.7 1544.8,269.3 1548.5,300.0 1553.5,330.7 1560.0,361.3 1568.0,392.0"/>
+<polyline class="minor" points="1586.8,24.0 1578.8,54.7 1572.3,85.3 1567.3,116.0 1563.7,146.7 1561.5,177.3 1560.8,208.0 1561.5,238.7 1563.7,269.3 1567.3,300.0 1572.3,330.7 1578.8,361.3 1586.8,392.0"/>
+<polyline class="minor" points="1605.6,24.0 1597.6,54.7 1591.1,85.3 1586.1,116.0 1582.5,146.7 1580.3,177.3 1579.6,208.0 1580.3,238.7 1582.5,269.3 1586.1,300.0 1591.1,330.7 1597.6,361.3 1605.6,392.0"/>
+<polyline class="minor" points="1624.4,24.0 1616.4,54.7 1609.9,85.3 1604.9,116.0 1601.3,146.7 1599.1,177.3 1598.4,208.0 1599.1,238.7 1601.3,269.3 1604.9,300.0 1609.9,330.7 1616.4,361.3 1624.4,392.0"/>
+<polyline class="minor" points="1643.2,24.0 1635.2,54.7 1628.7,85.3 1623.7,116.0 1620.1,146.7 1617.9,177.3 1617.2,208.0 1617.9,238.7 1620.1,269.3 1623.7,300.0 1628.7,330.7 1635.2,361.3 1643.2,392.0"/>
+<polyline class="major" points="1662.0,24.0 1654.1,54.7 1647.6,85.3 1642.5,116.0 1638.9,146.7 1636.7,177.3 1636.0,208.0 1636.7,238.7 1638.9,269.3 1642.5,300.0 1647.6,330.7 1654.1,361.3 1662.0,392.0"/>
+<text class="lbl" x="168.9" y="424" text-anchor="middle">sáb 4</text>
+<text class="lbl" x="394.6" y="424" text-anchor="middle">dom 5</text>
+<text class="lbl" x="620.3" y="424" text-anchor="middle">lun 6</text>
+<text class="lbl" x="846.0" y="424" text-anchor="middle">mar 7</text>
+<text class="lbl" x="1071.7" y="424" text-anchor="middle">mié 8</text>
+<text class="lbl" x="1297.4" y="424" text-anchor="middle">jue 9</text>
+<text class="lbl" x="1523.1" y="424" text-anchor="middle">vie 10</text>
+<polyline class="trace" style="--len:3409" points="59.0,270.9 69.2,278.0 80.3,292.3 90.3,297.0 101.1,306.5 111.8,314.8 118.2,294.7 123.8,259.0 132.1,241.2 140.9,225.8 150.0,206.8 160.0,181.9 170.6,160.5 181.3,145.1 190.5,147.5 202.5,123.7 212.2,121.3 222.0,119.0 229.3,135.6 237.3,149.8 244.8,178.3 253.6,199.7 263.0,218.7 272.7,230.6 282.8,244.8 292.8,254.3 303.1,266.2 314.2,282.8 325.7,299.4 335.5,301.8 343.3,289.9 350.4,268.5 357.9,243.6 366.4,209.2 376.0,190.2 386.9,160.5 397.2,149.8 408.8,128.5 420.8,109.5 431.4,102.3 442.0,95.2 450.2,102.3 457.8,114.2 462.8,152.2 470.0,192.6 479.5,225.8 489.5,242.4 500.4,263.8 511.5,280.4 521.7,287.5 532.3,297.0 542.7,304.2 552.9,308.9 562.8,312.5 571.7,308.9 578.7,292.3 585.4,267.4 594.3,261.4 602.0,232.9 611.0,198.5 621.3,172.4 632.0,153.4 644.4,124.9 656.0,109.5 667.1,98.8 678.1,89.3 684.4,108.3 691.0,128.5 699.0,140.3 706.0,171.2 714.4,197.3 723.9,221.1 733.4,225.8 743.7,247.2 753.4,251.9 763.7,263.8 774.8,280.4 784.7,285.2 793.6,280.4 800.9,257.9 809.0,235.3 817.8,209.2 828.0,175.9 838.8,154.6 850.3,133.2 865.8,91.7 885.1,45.4 891.1,59.6 902.8,50.1 909.9,59.6 911.8,97.6 916.1,133.2 921.9,178.3 930.7,213.9 940.7,237.7 952.1,266.2 964.6,294.7 975.7,306.5 985.5,308.9 995.6,313.7 1005.2,314.8 1014.5,313.7 1023.1,308.9 1030.1,292.3 1037.6,275.7 1046.5,270.9 1054.6,254.3 1062.9,235.3 1072.2,232.9 1081.2,221.1 1090.6,213.9 1100.5,235.3 1110.5,247.2 1119.5,240.1 1129.6,251.9 1142.0,284.0 1153.9,303.0 1166.5,323.1 1178.2,335.0 1188.5,339.8 1199.4,346.9 1210.3,354.0 1220.8,358.8 1230.8,361.1 1240.8,363.5 1250.2,363.5 1258.7,359.9 1264.0,341.0 1271.1,329.1 1277.0,308.9 1282.4,278.0 1290.2,261.4 1298.8,250.7 1306.9,219.9 1316.2,208.0 1325.8,192.6 1335.3,189.0 1345.0,181.9 1354.2,187.8 1363.3,199.7 1373.3,237.7 1383.7,254.3 1395.0,275.7 1406.6,294.7 1418.7,312.5 1429.1,318.4 1442.0,337.4 1452.1,341.0 1464.3,354.0 1475.6,362.3 1482.6,351.6 1485.9,320.8 1491.9,299.4 1498.0,270.9 1505.0,237.7 1513.8,199.7 1523.7,180.7 1534.0,164.1 1545.7,138.0 1556.5,126.1 1566.8,119.0 1578.0,107.1 1586.3,114.2 1592.4,141.5 1598.7,186.6 1608.0,190.2 1618.5,249.5 1629.5,269.7"/>
+<circle class="peak" cx="885.1" cy="45.4" r="5"/>
+<text class="peaklbl" x="897.1" y="51.4">44,2 °C</text>
+</svg>
+      </div>
+      <figcaption>Temperatura horaria en Zaragoza Aeropuerto (9434) del 4 al 10 de julio de 2015, tal como la descarga <code>aemet-opendata hourly</code>. El máximo de la serie desde 1942 es de 44,2&nbsp;°C, el día 7 a las 14&nbsp;h. Datos: AEMET.</figcaption>
+    </figure>
+  </div>
+
+  <main>
+    <section id="empezar" class="col">
+      <h2>Empezar</h2>
+      <p>Necesitas Python 3.8 o posterior y una clave gratuita de AEMET OpenData.</p>
+      <ol class="steps">
+        <li>
+          <h3>Instala el paquete</h3>
+<pre>pip install git+https://github.com/ccalvosa/aemet-opendata-easy.git</pre>
+          <p>Para desarrollar, clona el repositorio y usa <code>pip install -e .</code>. En ambos casos queda disponible el comando <code>aemet-opendata</code>.</p>
+        </li>
+        <li>
+          <h3>Consigue y exporta tu clave</h3>
+          <p>Pídela con tu email en <a href="https://opendata.aemet.es/centrodedescargas/altaUsuario">opendata.aemet.es</a>. Te llega por correo.</p>
+<pre>export AEMET_API_KEY="tu_clave"</pre>
+          <p>También puedes pasarla en cada llamada con <code>--api-key</code>.</p>
+        </li>
+        <li>
+          <h3>Descarga una estación para probar</h3>
+<pre>aemet-opendata hourly --station 9434 --out data/hourly</pre>
+          <p>En unos segundos tendrás <code>data/hourly/csv/9434.csv</code> con todas las horas disponibles desde 1942.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section id="comandos">
+      <h2>Comandos</h2>
+      <p class="col">Todos aceptan <code>--station INDICATIVO</code> (repetible) para limitar la descarga, y <code>--sleep</code>, <code>--retries</code> y <code>--timeout</code> para ajustar el ritmo de peticiones. Sin <code>--station</code> trabajan con todo el inventario.</p>
+
+      <div class="cmds">
+        <article class="cmd">
+          <h3>hourly</h3>
+          <div>
+            <p>Histórico horario completo del Banco Nacional de Datos Climatológicos. AEMET entrega el registro entero de cada estación en una sola petición, así que la descarga de todas las estaciones va por estación, no por fechas.</p>
+<pre>aemet-opendata hourly --out data/hourly
+<span class="c"># relanzar con --overwrite para traer lo último publicado</span>
+aemet-opendata hourly --out data/hourly --overwrite</pre>
+          </div>
+        </article>
+
+        <article class="cmd">
+          <h3>historical</h3>
+          <div>
+            <p>Climatología diaria de todas las estaciones entre dos fechas: temperatura media, máxima y mínima con sus horas, precipitación, viento, racha, sol y presión. Pide ventanas de 15 días, que es el límite del endpoint, y al final junta un CSV por estación.</p>
+<pre>aemet-opendata historical --start 1900-01-01 --end 2026-12-17 --out data/historical</pre>
+            <p>Los bloques de los últimos 15 días se descargan pero no se dan por cerrados, así que la siguiente ejecución los vuelve a pedir cuando AEMET los haya completado.</p>
+          </div>
+        </article>
+
+        <article class="cmd">
+          <h3>today</h3>
+          <div>
+            <p>Máxima y mínima de un día para todas las estaciones. Para el día en curso (UTC) agrega las observaciones horarias convencionales; para días pasados usa la climatología diaria.</p>
+<pre>aemet-opendata today --out data/daily
+aemet-opendata today --date 2026-12-10 --out data/daily</pre>
+          </div>
+        </article>
+
+        <article class="cmd">
+          <h3>clean</h3>
+          <div>
+            <p>Revisa los CSV diarios ya descargados sin llamar a la API: cambia la precipitación inapreciable <code>Ip</code> por <code>0,0</code>. Lo hace también <code>historical</code> al terminar cada estación.</p>
+<pre>aemet-opendata clean --out data/historical</pre>
+          </div>
+        </article>
+
+        <article class="cmd">
+          <h3>stations</h3>
+          <div>
+            <p>Guarda el inventario de estaciones climatológicas, con indicativo, nombre, provincia, altitud y coordenadas.</p>
+<pre>aemet-opendata stations --out data/stations/stations.json</pre>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="ficheros" class="col">
+      <h2>Ficheros que obtienes</h2>
+<pre>data/
+  hourly/csv/{indicativo}.csv       <span class="c"># una fila por hora</span>
+  historical/csv/{indicativo}.csv   <span class="c"># una fila por día</span>
+  daily/csv/aemet_tmax_tmin_{fecha}.csv
+  */_done/                          <span class="c"># marcadores para reanudar</span></pre>
+
+      <h3>Horarios</h3>
+      <p>Se guardan tal como los sirve AEMET, separados por <code>;</code> y con coma decimal, solo pasados a UTF-8. La cabecera es <code>Indicativo;Nombre;Provincia;Altitud;Ao;Mes;Dia;Hora;T;P;Dv;Vv;Q;H;N;V</code>, donde <code>Ao</code> es el año.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Campo</th><th>Variable</th><th>Unidades y valores especiales</th></tr></thead>
+          <tbody>
+            <tr><td><code>T</code></td><td>Temperatura</td><td>°C</td></tr>
+            <tr><td><code>P</code></td><td>Precipitación</td><td>mm. <code>Ip</code> inferior a 0,1 mm, <code>Acum</code> acumulada</td></tr>
+            <tr><td><code>Dv</code></td><td>Dirección del viento</td><td>decenas de grado. <code>99</code> variable, <code>88</code> sin dato, <code>00</code> calma</td></tr>
+            <tr><td><code>Vv</code></td><td>Velocidad del viento</td><td>m/s</td></tr>
+            <tr><td><code>Q</code></td><td>Presión al nivel de la estación</td><td>hPa</td></tr>
+            <tr><td><code>H</code></td><td>Humedad relativa</td><td>%</td></tr>
+            <tr><td><code>N</code></td><td>Nubosidad total</td><td>octavos. <code>N</code> cielo invisible</td></tr>
+            <tr><td><code>V</code></td><td>Visibilidad</td><td>decámetros</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Diarios</h3>
+      <p>Separados por comas, con los valores numéricos entre comillas y coma decimal, como los da AEMET. Columnas: <code>fecha</code>, <code>indicativo</code>, <code>nombre</code>, <code>provincia</code>, <code>altitud</code>, <code>tmed</code>, <code>prec</code>, <code>tmin</code>, <code>horatmin</code>, <code>tmax</code>, <code>horatmax</code>, <code>dir</code>, <code>velmedia</code>, <code>racha</code>, <code>horaracha</code>, <code>sol</code>, <code>presMax</code>, <code>horaPresMax</code>, <code>presMin</code> y <code>horaPresMin</code>.</p>
+      <p>Para leerlos en pandas:</p>
+<pre>import pandas as pd
+horario = pd.read_csv("data/hourly/csv/9434.csv", sep=";", decimal=",")
+diario = pd.read_csv("data/historical/csv/9434.csv", decimal=",")</pre>
+    </section>
+
+    <section id="notas" class="col">
+      <h2>Si algo se corta</h2>
+      <ul class="notes">
+        <li>Relanza el mismo comando. Lo que ya está marcado en <code>_done/</code> se salta, y las estaciones que dieron error se vuelven a intentar.</li>
+        <li>La API limita el ritmo de peticiones. El cliente reintenta los errores 429 y 5xx con espera creciente; si ves muchos, sube <code>--sleep</code> a 2 o 5 segundos.</li>
+        <li>Los horarios se publican una vez al día con unos 4 días de retraso, y los diarios pueden revisarse durante las semanas siguientes.</li>
+        <li>Usa <code>--overwrite</code> solo cuando quieras volver a descargar algo que ya estaba completo.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p class="col">Los datos son de la Agencia Estatal de Meteorología y se publican con licencia <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>: cita a AEMET como autora cuando los uses. Este paquete no es un producto oficial de AEMET. Código en <a href="https://github.com/ccalvosa/aemet-opendata-easy">github.com/ccalvosa/aemet-opendata-easy</a>.</p>
+  </footer>
+</div>
+</body>
+</html>

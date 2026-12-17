@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aemet-opendata-workflow"
+version = "0.1.0"
+description = "Descarga datos diarios y horarios de las estaciones de AEMET OpenData a un CSV por estacion."
+readme = "README.md"
+requires-python = ">=3.8"
+authors = [{ name = "Carlos Calvo-Sancho" }]
+dependencies = []
+
+[project.urls]
+Homepage = "https://ccalvosa.github.io/aemet-opendata-easy/"
+Source = "https://github.com/ccalvosa/aemet-opendata-easy"
+
+[project.scripts]
+aemet-opendata = "aemet_opendata_workflow.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
